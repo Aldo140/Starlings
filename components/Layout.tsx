@@ -610,7 +610,10 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
             {/* ── Copyright bar ── */}
             <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-teal-100/35 border-t border-white/[0.05] mt-14 pt-8 text-center md:text-left">
-              <p>&copy; {new Date().getFullYear()} Starlings Community.</p>
+              <p>
+                &copy; {new Date().getFullYear()} Starlings Community.{' '}
+                <a href="https://arctoslaunchpad.com/calgary-web-design" target="_blank" rel="noopener" className="hover:text-[#e57c6e] transition-colors">Managed by Arctos Launchpad</a>
+              </p>
               <p>Starlings is not crisis support. If you need support right now, you can find care options{' '}
                 <a href="https://www.starlings.ca/community-crisis-lines" className="underline hover:text-[#e57c6e] transition-colors">here</a>.
               </p>

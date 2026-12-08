@@ -141,6 +141,7 @@ describe('Content Moderation BANNED_PATTERNS', () => {
             expect(checkMessage('I want to kill myself')).toBe(true);
             expect(checkMessage('I might hurt myself')).toBe(true);
             expect(checkMessage('Thinking about suicide')).toBe(true);
+            expect(checkMessage('i feel suicidal')).toBe(true);
             expect(checkMessage('I am going to overdose tonight')).toBe(true);
             expect(checkMessage('self harm is my only escape')).toBe(true);
         });

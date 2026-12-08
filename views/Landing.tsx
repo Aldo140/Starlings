@@ -6,6 +6,7 @@ import { apiService } from '../services/api.ts';
 import { ICONS, EASE_OUT_EXPO } from '../constants.tsx';
 import { QAItem } from '../types.ts';
 import { QASkeleton, QAThreadCard } from '../components/QAThread.tsx';
+import CareOptionsCard from '../components/CareOptionsCard.tsx';
 
 /* ── Landing Page ───────────────────────────────────────────────────────── */
 
@@ -32,7 +33,9 @@ const Landing: React.FC = () => {
   const [approvedQA, setApprovedQA] = useState<QAItem[]>([]);
   const [isLoadingQA, setIsLoadingQA] = useState(false);
   const [showAnsweredQA, setShowAnsweredQA] = useState(false);
-  const [showSafetyModal, setShowSafetyModal] = useState(false);
+  // Flagged words no longer block a question or ask the person to reword it;
+  // the question is sent for review (marked flagged) and care options show.
+  const [showCareOptions, setShowCareOptions] = useState(false);
 
   const gridRef = useRef<HTMLDivElement>(null);
   const gridInView = useInView(gridRef, { once: true, margin: '-80px' });
@@ -65,17 +68,13 @@ const Landing: React.FC = () => {
   const handleQuestionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!question.trim()) return;
-    if (apiService.hasBannedContent(question)) {
-      setShowSafetyModal(true);
-      return;
-    }
+    const usedFlaggedWord = apiService.hasBannedContent(question);
     setIsSubmittingQ(true);
     setQError('');
     try {
       const result = await apiService.submitQuestion(question);
-      if (result.flagged) {
-        setQError('Your question contains flagged words and cannot be submitted. Please revise it.');
-      } else if (result.success) {
+      if (result.success) {
+        setShowCareOptions(usedFlaggedWord || result.flagged);
         setQSuccess(true);
         setQuestion('');
       } else {
@@ -398,7 +397,8 @@ const Landing: React.FC = () => {
                     </div>
                     <h3 className="text-3xl font-black text-[#1e3a34] mb-4">Question Submitted</h3>
                     <p className="text-gray-500 font-medium text-lg mb-10 max-w-sm mx-auto">Your question has been sent for review. We review questions within 48 to 72 hours, although not every question can be answered.</p>
-                    <button onClick={() => setQSuccess(false)} className="px-10 py-4 bg-gray-50 text-[#1e3a34] font-black rounded-full hover:bg-gray-100 border border-gray-200 transition-colors uppercase tracking-widest text-sm shadow-sm active:scale-95">Ask Another</button>
+                    {showCareOptions && <CareOptionsCard className="mb-10" />}
+                    <button onClick={() => { setQSuccess(false); setShowCareOptions(false); }} className="px-10 py-4 bg-gray-50 text-[#1e3a34] font-black rounded-full hover:bg-gray-100 border border-gray-200 transition-colors uppercase tracking-widest text-sm shadow-sm active:scale-95">Ask Another</button>
                   </div>
                 ) : (
                   <form onSubmit={handleQuestionSubmit} className="space-y-6 relative z-10">
@@ -623,47 +623,6 @@ const Landing: React.FC = () => {
 
   return (
     <div className="relative bg-transparent min-h-screen flex flex-col">
-      {showSafetyModal && (
-        <div className="fixed inset-0 z-[9000] flex items-center justify-center bg-[#1e3a34]/70 backdrop-blur-sm px-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="landing-safety-modal-title"
-            className="w-full max-w-lg bg-white rounded-[2rem] p-8 md:p-10 shadow-2xl border border-white"
-          >
-            <div className="w-14 h-14 rounded-2xl bg-[#fbd6d1] text-[#e57c6e] flex items-center justify-center mb-6">
-              {ICONS.Heart}
-            </div>
-            <h2 id="landing-safety-modal-title" className="text-2xl md:text-3xl font-black text-[#1e3a34] italic tracking-tight mb-4">
-              You deserve support right now.
-            </h2>
-            <p className="text-gray-600 font-medium leading-relaxed mb-4">
-              Thank you for trusting this space. What you wrote sounds like it may need more immediate support than this Q&A can offer.
-            </p>
-            <p className="text-gray-600 font-medium leading-relaxed mb-8">
-              Starlings is not crisis support, but care is available. Please connect with a crisis or mental health support service, or revise your question so it does not include crisis details, contact information, or identifying details.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <a
-                href="https://www.starlings.ca/community-crisis-lines"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 px-6 py-4 rounded-2xl bg-[#1e3a34] text-white text-center font-black uppercase tracking-widest text-xs hover:bg-[#2d5a52] transition-colors"
-              >
-                Find Care Options
-              </a>
-              <button
-                type="button"
-                onClick={() => setShowSafetyModal(false)}
-                className="flex-1 px-6 py-4 rounded-2xl bg-gray-100 text-[#1e3a34] font-black uppercase tracking-widest text-xs hover:bg-gray-200 transition-colors"
-              >
-                Revise Question
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Hero */}
       <section ref={heroRef} style={{ position: 'relative' }} className="relative w-full flex-grow flex flex-col items-center justify-center px-4 max-[400px]:px-3 overflow-hidden min-h-[calc(100vh-90px)] lg:min-h-screen py-4">
         <div className="absolute inset-0 pointer-events-none -z-10 bg-gradient-to-b from-white via-white/80 to-transparent" />

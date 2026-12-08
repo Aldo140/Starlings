@@ -5,33 +5,7 @@ import { LocationSearchResult, ResourceType } from '../types.ts';
 import { HELP_OPTIONS, ICONS, supportsResourceImage } from '../constants.tsx';
 import LoadingBar from '../components/LoadingBar.tsx';
 import InfoPopover from '../components/InfoPopover.tsx';
-
-// A beautifully styled custom checkbox component
-const CustomCheckbox = ({ checked, onChange, label, subtext, id }: { checked: boolean, onChange: (e: any) => void, label: string, subtext: string, id: string }) => (
-  <label htmlFor={id} className={`flex items-start gap-4 p-4 rounded-2xl cursor-pointer border-2 transition-all duration-300 ${checked ? 'bg-teal-50 border-[#448a7d]/30 shadow-md shadow-teal-900/5' : 'bg-white border-transparent hover:border-gray-100 hover:bg-gray-50'
-    }`}>
-    <div className="mt-0.5 relative flex-shrink-0">
-      <input
-        id={id}
-        type="checkbox"
-        className="sr-only"
-        checked={checked}
-        onChange={onChange}
-        aria-required="true"
-      />
-      <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all duration-300 ${checked ? 'bg-[#448a7d] border-[#448a7d]' : 'bg-white border-gray-300'
-        }`}>
-        <svg className={`w-3.5 h-3.5 text-white transform transition-transform duration-300 ${checked ? 'scale-100' : 'scale-0'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-        </svg>
-      </div>
-    </div>
-    <div className="flex flex-col">
-      <span className={`text-sm font-bold transition-colors ${checked ? 'text-[#1e3a34]' : 'text-gray-700'}`}>{label}</span>
-      <span className="text-xs text-gray-500 font-medium mt-0.5">{subtext}</span>
-    </div>
-  </label>
-);
+import CareOptionsCard from '../components/CareOptionsCard.tsx';
 
 const ShareView: React.FC = () => {
   const navigate = useNavigate();
@@ -58,9 +32,6 @@ const ShareView: React.FC = () => {
 
     citySearch: '',
     selectedLocation: null as LocationSearchResult | null,
-
-    confirmNoDetails: false,
-    confirmReviewed: false
   });
 
   const [locationResults, setLocationResults] = useState<LocationSearchResult[]>([]);
@@ -68,7 +39,11 @@ const ShareView: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [showSafetyModal, setShowSafetyModal] = useState(false);
+  // When a submission uses a flagged word we no longer stop the person or ask
+  // them to reword what they shared (Starlings staff feedback, Sep 2026).
+  // The submission goes to the moderation sheet marked as flagged, and the
+  // thank-you screen gently shows care options.
+  const [showCareOptions, setShowCareOptions] = useState(false);
   const selectedCity = formData.selectedLocation
     ? formData.selectedLocation.address.city ||
       formData.selectedLocation.address.town ||
@@ -133,9 +108,6 @@ const ShareView: React.FC = () => {
   };
 
   const isFormValid = () => {
-    const baseValid = formData.confirmNoDetails && formData.confirmReviewed;
-    if (!baseValid) return false;
-
     if (shareType === 'note') {
       return formData.selectedLocation !== null &&
         selectedCity !== '' &&
@@ -165,10 +137,7 @@ const ShareView: React.FC = () => {
       ? `${formData.promptA} ${formData.what_helped.includes('Other') ? formData.otherHelp : ''}`.toLowerCase()
       : `${formData.resourceTitle} ${formData.resourceDescription} ${formData.resourceAuthor}`.toLowerCase();
 
-    if (apiService.hasBannedContent(fullText)) {
-      setShowSafetyModal(true);
-      return;
-    }
+    const usedFlaggedWord = apiService.hasBannedContent(fullText);
 
     setIsSubmitting(true);
     let result;
@@ -233,6 +202,7 @@ const ShareView: React.FC = () => {
     }
 
     if (result.success) {
+      setShowCareOptions(usedFlaggedWord || ('flagged' in result && result.flagged === true));
       setIsSuccess(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (result.error) {
@@ -253,6 +223,7 @@ const ShareView: React.FC = () => {
             ? "Thank you for sharing your light. Your note has been received and will be treated with care. This community is stronger because you're in it."
             : 'Thank you for recommending a resource. Our team will review it for safety and fit before it appears publicly.'}
         </p>
+        {showCareOptions && <CareOptionsCard className="mb-8" />}
         <button
           onClick={() => navigate('/map')}
           className="px-10 py-5 bg-[#1e3a34] text-white rounded-full font-bold text-lg"
@@ -267,46 +238,6 @@ const ShareView: React.FC = () => {
     <div className="max-w-4xl mx-auto px-6 py-12 md:py-24 xl:py-32 max-[400px]:px-4 max-[400px]:py-8 animate-reveal">
       {/* Loading bar — shows during form submission */}
       <LoadingBar isLoading={isSubmitting} className="fixed top-0 left-0 right-0 z-[5001]" />
-      {showSafetyModal && (
-        <div className="fixed inset-0 z-[9000] flex items-center justify-center bg-[#1e3a34]/70 backdrop-blur-sm px-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="safety-modal-title"
-            className="w-full max-w-lg bg-white rounded-[2rem] p-8 md:p-10 shadow-2xl border border-white"
-          >
-            <div className="w-14 h-14 rounded-2xl bg-[#fbd6d1] text-[#e57c6e] flex items-center justify-center mb-6">
-              {ICONS.Heart}
-            </div>
-            <h2 id="safety-modal-title" className="text-2xl md:text-3xl font-black text-[#1e3a34] italic tracking-tight mb-4">
-              You deserve support right now.
-            </h2>
-            <p className="text-gray-600 font-medium leading-relaxed mb-4">
-              Thank you for trusting this space. What you wrote sounds like it may need more immediate support than this map can offer.
-            </p>
-            <p className="text-gray-600 font-medium leading-relaxed mb-8">
-              Starlings is not crisis support, but care is available. Please connect with a crisis or mental health support service, or revise your note so it does not include crisis details, contact information, or identifying details.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <a
-                href="https://www.starlings.ca/community-crisis-lines"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 px-6 py-4 rounded-2xl bg-[#1e3a34] text-white text-center font-black uppercase tracking-widest text-xs hover:bg-[#2d5a52] transition-colors"
-              >
-                Find Care Options
-              </a>
-              <button
-                type="button"
-                onClick={() => setShowSafetyModal(false)}
-                className="flex-1 px-6 py-4 rounded-2xl bg-gray-100 text-[#1e3a34] font-black uppercase tracking-widest text-xs hover:bg-gray-200 transition-colors"
-              >
-                Revise Submission
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       <div className="mb-12 md:mb-16 text-center space-y-2">
         <h1 className="text-4xl md:text-6xl max-[400px]:text-3xl font-black text-[#1e3a34] italic tracking-tight">Share your light.</h1>
         <p className="text-gray-500 font-medium md:text-lg">Your note or resource could be the very thing someone needs today.</p>
@@ -629,30 +560,29 @@ const ShareView: React.FC = () => {
             </>
           )}
 
-          <fieldset className="space-y-4 p-6 md:p-8 bg-gray-50/50 border border-gray-100/50 rounded-[2rem]">
-            <legend className="sr-only">Safety and Privacy Confirmations</legend>
-            <div className="mb-4">
-              <h3 className="text-[#1e3a34] font-black italic text-lg">Community Guidelines</h3>
+          <section
+            aria-labelledby="community-guidelines-title"
+            className="space-y-4 p-6 md:p-8 bg-gray-50/50 border border-gray-100/50 rounded-[2rem]"
+          >
+            <div>
+              <h3 id="community-guidelines-title" className="text-[#1e3a34] font-black italic text-lg">Community Guidelines</h3>
               <p className="text-sm text-gray-500 mt-1">Help us keep this map a safe space for everyone.</p>
             </div>
-
-            <div className="space-y-3">
-              <CustomCheckbox
-                id="confirmNoDetails"
-                label="No identifying details"
-                subtext="Do not include names, specific addresses, or contact info."
-                checked={formData.confirmNoDetails}
-                onChange={(e) => setFormData(prev => ({ ...prev, confirmNoDetails: e.target.checked }))}
-              />
-              <CustomCheckbox
-                id="confirmReviewed"
-                label="Submissions are reviewed"
-                subtext="Entries are checked by our team before appearing."
-                checked={formData.confirmReviewed}
-                onChange={(e) => setFormData(prev => ({ ...prev, confirmReviewed: e.target.checked }))}
-              />
-            </div>
-          </fieldset>
+            <ul className="space-y-3 text-sm">
+              <li className="flex items-start gap-3">
+                <span className="mt-1.5 w-2 h-2 rounded-full bg-[#448a7d] flex-shrink-0" aria-hidden="true" />
+                <span><span className="font-bold text-[#1e3a34]">No identifying details.</span> <span className="text-gray-500">Please leave out names, specific addresses, or contact info.</span></span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="mt-1.5 w-2 h-2 rounded-full bg-[#448a7d] flex-shrink-0" aria-hidden="true" />
+                <span><span className="font-bold text-[#1e3a34]">Submissions are reviewed.</span> <span className="text-gray-500">Our team checks every entry before it appears.</span></span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="mt-1.5 w-2 h-2 rounded-full bg-[#448a7d] flex-shrink-0" aria-hidden="true" />
+                <span><span className="font-bold text-[#1e3a34]">We do not collect your information.</span> <span className="text-gray-500">You can share anonymously.</span></span>
+              </li>
+            </ul>
+          </section>
 
           {errorMessage && (
             <div className="bg-red-50 text-red-600 p-4 rounded-[1.5rem] font-medium animate-reveal">

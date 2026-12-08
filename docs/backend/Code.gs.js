@@ -269,6 +269,7 @@ function doPost(e) {
         const messageString = JSON.stringify(postData).toLowerCase();
         let isFlagged = postData.flagged === true ||
             messageString.includes("suicide") ||
+            messageString.includes("suicidal") ||
             messageString.includes("self harm") ||
             messageString.includes("self-harm") ||
             messageString.includes("hurt myself") ||
